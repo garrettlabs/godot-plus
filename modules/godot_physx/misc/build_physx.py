@@ -25,6 +25,13 @@ build.bat / build.sh. flow_sdk= is that flow/ directory itself. Nothing is
 linked -- nvflow / nvflowext are loaded at run time, and SCsub copies both
 next to the Godot binary.
 
+This fork carries a one-line local patch to Flow's two ray-march shaders
+(RayMarchBlockCS.hlsl, RayMarchBlockIsosurfaceCS.hlsl: the composite also
+writes the gas's coverage into alpha, so gas drawn into a transparent viewport
+is visible when that viewport is layered). The patch is kept with the build
+notes; apply it to a fresh checkout before the --flow build, or the gas has
+colour but no alpha in a transparent viewport.
+
 The last thing printed is the scons command for everything built.
 
 Run this script on the machine you're building the module for -- --platform
@@ -48,7 +55,7 @@ PATCH_DIR = os.path.join(HERE, "physx_patches")
 
 
 def run(cmd, cwd):
-    print("+ " + " ".join(cmd) + "  (in %s)" % cwd)
+    print("+ " + " ".join(cmd) + f"  (in {cwd})")
     subprocess.check_call(cmd, cwd=cwd)
 
 
@@ -215,7 +222,7 @@ def main():
         flow_env = os.environ.copy()
         if is_windows:
             flow_env["CL"] = (flow_env.get("CL", "") + " /wd4756").strip()
-        print("+ %s  (in %s)" % (flow_script, flow_dir))
+        print(f"+ {flow_script}  (in {flow_dir})")
         subprocess.check_call([flow_script] if is_windows else ["bash", flow_script], cwd=flow_dir, env=flow_env)
 
         flow_platform = "windows-x86_64" if is_windows else "linux-" + platform.machine()
@@ -223,17 +230,17 @@ def main():
         flow_libs = ("nvflow.dll", "nvflowext.dll") if is_windows else ("libnvflow.so", "libnvflowext.so")
         missing = [name for name in flow_libs if not os.path.isfile(os.path.join(flow_bin, name))]
         if missing:
-            sys.exit("Flow build finished but %s missing from %s" % (", ".join(missing), flow_bin))
+            sys.exit("Flow build finished but {} missing from {}".format(", ".join(missing), flow_bin))
         scons_args.append("flow_sdk=" + flow_dir.replace("\\", "/"))
 
         print()
         print("Flow ready:")
         print("    " + flow_dir)
-        print("SCsub copies %s and %s next to the Godot binary automatically." % flow_libs)
+        print("SCsub copies {} and {} next to the Godot binary automatically.".format(*flow_libs))
 
     print()
     print("Build the module with:")
-    print("    scons platform=%s target=editor %s" % (args.platform, " ".join(scons_args)))
+    print("    scons platform={} target=editor {}".format(args.platform, " ".join(scons_args)))
 
 
 if __name__ == "__main__":

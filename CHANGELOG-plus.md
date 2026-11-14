@@ -7,6 +7,10 @@ semantic version: tags are `vMAJOR.MINOR.PATCH`, and the binary reports
 upstream base stays visible in the string. The two earlier pre-releases used
 `v4.8-beta-plus.N`. See README.md for the scheme.
 
+## Unreleased (next: v1.6.2)
+
+- **flow-composite-alpha** (issue #42) — Gas drawn by `PhysXFlow3D` into a viewport with `transparent_bg` had colour but alpha 0 in every pixel, because Flow's ray march composited RGB only and left the target's alpha as it found it, so the viewport showed no gas when layered over anything. The two ray-march shaders now also composite the gas's coverage into alpha (`a = 1 - transmittance * (1 - a)`); an opaque target keeps alpha 1, so the main view is unchanged. The Flow runtime library (`nvflowext.dll`) is rebuilt with this one-line local patch to its shaders; the patch is kept with the build notes. The Flow build notes in `modules/godot_physx/misc/build_physx.py` mention it.
+
 ## v1.6.1 — 2026-11-13
 
 Upstream base: unchanged, `cafc17a192`. A PATCH release: four fixes. A shader quality change no longer compiles every drawn pipeline at draw time (#35); the threaded render server no longer runs other worker-pool tasks and stalls the frame (#40); `print()` to a redirected stdout on Windows is buffered instead of a kernel write per line (#41); headless runs no longer start Streamline, and NVIDIA's over-the-air update check is off by default behind the new `rendering/streamline/allow_ota` setting (#37, in part: windowed launches still start Streamline's own module checks). **Default change:** windowed launches no longer request DLSS updates unless `allow_ota` is on. The package also carries a Tracy-instrumented editor (`Godot_v1.6.1_tracy_win64*.exe`, profiler Tracy 0.14.1, the matching viewer under `tracy\`) for profiling; it is the same engine with profiling zones compiled in and is not meant for shipping or timing. Same package layout as v1.5.0 otherwise. D3D12 ray tracing still needs the ray-tracing NIR library (`mesa_libs=`), attached again as a release asset.
