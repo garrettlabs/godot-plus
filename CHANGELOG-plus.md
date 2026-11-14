@@ -9,11 +9,13 @@ upstream base stays visible in the string. The two earlier pre-releases used
 
 ## Unreleased (next: v1.6.2)
 
-Branch `flow-per-world`. NVIDIA Flow now follows `World3D`: a view draws only the grids of its own world, and a grid takes its sun from its own world.
+Branches `flow-per-world` and `flow-composite-alpha`. NVIDIA Flow now follows `World3D`: a view draws only the grids of its own world, and a grid takes its sun from its own world; gas drawn into a transparent viewport carries its coverage in alpha.
 
 - **flow-per-world** (issue #43) — A view whose world held any `PhysXFlow3D` grid drew every grid in the process, at each grid's own coordinates, including the grids of other worlds: a `SubViewport` with its own world (a UI preview, a menu backdrop, a minimap) showed the main scene's gas if it held a grid of its own, and the main scene showed the preview's gas; a view whose world held no grid drew none. The render effect was one object for the whole process, installed into every world's compositor and drawing a process-wide list of grids for whatever view called it. Now each world that has grids gets its own render effect (made at its first grid, removed at its last) with its own list, so a view draws exactly the grids of its world. The light shafts effect shares one backdrop copy between worlds; it is now tagged with the view it was copied from, so a view of another world drawn right after cannot read it. (#43)
 
 - **flow-per-world** (issue #44) — Every grid was lit by one `DirectionalLight3D` chosen from the whole process, the first visible one in scene-tree order whatever world it was in, so a key light in a UI viewport turned the level's smoke green. Now the sun is the directional light of the view the grid is drawn in (the renderer's own list for that view, handed to the next simulation step, so the sun follows a frame late); a default white light from above applies before the first frame and when the world has none, and the editor viewports keep a tree walk, restricted to the grid's own world. `light_scattering` is unchanged: it still covers only omni and spot lights, so the sun still lights a grid with it off (its default). (#44)
+
+- **flow-composite-alpha** (issue #42) — Gas drawn by `PhysXFlow3D` into a viewport with `transparent_bg` had colour but alpha 0 in every pixel, because Flow's ray march composited RGB only and left the target's alpha as it found it, so the viewport showed no gas when layered over anything. The two ray-march shaders now also composite the gas's coverage into alpha (`a = 1 - transmittance * (1 - a)`); an opaque target keeps alpha 1, so the main view is unchanged. The Flow runtime library (`nvflowext.dll`) is rebuilt with this one-line local patch to its shaders; the patch is kept with the build notes. The Flow build notes in `modules/godot_physx/misc/build_physx.py` mention it.
 
 ## v1.6.1 — 2026-11-13
 
