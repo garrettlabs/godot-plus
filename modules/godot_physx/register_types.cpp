@@ -206,7 +206,7 @@ void uninitialize_godot_physx_module(ModuleInitializationLevel p_level) {
 	}
 #ifdef GODOT_PHYSX_FLOW
 	if (p_level == MODULE_INITIALIZATION_LEVEL_SCENE) {
-		PhysXFlowRenderEffect::free_shared();
+		PhysXFlowRenderEffect::free_all();
 	}
 #endif
 }

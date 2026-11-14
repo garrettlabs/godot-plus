@@ -49,13 +49,10 @@
 #include "servers/rendering/rendering_server.h"
 #include "servers/rendering/storage/render_data.h"
 
-LocalVector<PhysXFlow3D *> PhysXFlowRenderEffect::flows;
 Mutex PhysXFlowRenderEffect::flows_mutex;
-HashMap<ObjectID, int> PhysXFlowRenderEffect::worlds;
+HashMap<ObjectID, PhysXFlowRenderEffect::WorldEntry> PhysXFlowRenderEffect::worlds;
 
 namespace {
-
-Ref<PhysXFlowRenderEffect> shared_effect;
 
 const char *COPY_SHADER = R"(
 #[compute]
@@ -119,41 +116,42 @@ void to_flow(const Projection &p_m, float r_out[16]) {
 
 } // namespace
 
-void PhysXFlowRenderEffect::register_flow(PhysXFlow3D *p_flow) {
+void PhysXFlowRenderEffect::attach_world(World3D *p_world, PhysXFlow3D *p_flow) {
+	ERR_FAIL_NULL(p_world);
+	WorldEntry &entry = worlds[p_world->get_instance_id()];
+	if (entry.effect.is_null()) {
+		entry.effect.instantiate();
+	}
+	entry.flows++;
 	MutexLock lock(flows_mutex);
-	if (flows.find(p_flow) < 0) {
-		flows.push_back(p_flow);
+	if (entry.effect->flows.find(p_flow) < 0) {
+		entry.effect->flows.push_back(p_flow);
 	}
 }
 
-void PhysXFlowRenderEffect::unregister_flow(PhysXFlow3D *p_flow) {
-	// Waits for a frame drawing it: after this the render thread never touches it.
-	MutexLock lock(flows_mutex);
-	flows.erase(p_flow);
-}
-
-namespace {
-
-} // namespace
-
-void PhysXFlowRenderEffect::attach_world(World3D *p_world) {
-	ERR_FAIL_NULL(p_world);
-	worlds[p_world->get_instance_id()]++;
-}
-
-void PhysXFlowRenderEffect::detach_world(const ObjectID &p_world) {
-	int *count = worlds.getptr(p_world);
-	if (count == nullptr || --(*count) > 0) {
+void PhysXFlowRenderEffect::detach_world(const ObjectID &p_world, PhysXFlow3D *p_flow) {
+	WorldEntry *entry = worlds.getptr(p_world);
+	if (entry == nullptr) {
+		return;
+	}
+	Ref<PhysXFlowRenderEffect> effect = entry->effect;
+	{
+		// Waits for a frame drawing it: after this the render thread never touches it.
+		MutexLock lock(flows_mutex);
+		effect->flows.erase(p_flow);
+	}
+	if (--entry->flows > 0) {
 		return;
 	}
 	worlds.erase(p_world);
-	PhysXCompositorEffects::uninstall(p_world, get_shared());
+	PhysXCompositorEffects::uninstall(p_world, effect);
 }
 
 void PhysXFlowRenderEffect::install(World3D *p_world, Camera3D *p_camera) {
 	ERR_FAIL_NULL(p_world);
-	ERR_FAIL_COND(!worlds.has(p_world->get_instance_id()));
-	PhysXCompositorEffects::install(p_world, p_camera, get_shared(), PhysXCompositorEffects::ORDER_FLOW);
+	const WorldEntry *entry = worlds.getptr(p_world->get_instance_id());
+	ERR_FAIL_NULL(entry);
+	PhysXCompositorEffects::install(p_world, p_camera, entry->effect, PhysXCompositorEffects::ORDER_FLOW);
 }
 
 Ref<Compositor> PhysXFlowRenderEffect::get_world_compositor(const Ref<World3D> &p_world) {
@@ -164,15 +162,8 @@ void PhysXFlowRenderEffect::_bind_methods() {
 	ClassDB::bind_static_method("PhysXFlowRenderEffect", D_METHOD("get_world_compositor", "world"), &PhysXFlowRenderEffect::get_world_compositor);
 }
 
-Ref<PhysXFlowRenderEffect> PhysXFlowRenderEffect::get_shared() {
-	if (shared_effect.is_null()) {
-		shared_effect.instantiate();
-	}
-	return shared_effect;
-}
-
-void PhysXFlowRenderEffect::free_shared() {
-	shared_effect.unref();
+void PhysXFlowRenderEffect::free_all() {
+	worlds.clear();
 }
 
 PhysXFlowRenderEffect::PhysXFlowRenderEffect() {
@@ -380,7 +371,7 @@ void PhysXFlowRenderEffect::_render(int p_callback_type, const RenderData *p_ren
 		// gas: glowing gas isn't the sun. (As the frame holds it: halved on Mobile.)
 		// They draw one view, the first.
 		if (v == 0) {
-			const RID backdrop = PhysXLightShaftsEffect::gas_backdrop(rd, size);
+			const RID backdrop = PhysXLightShaftsEffect::gas_backdrop(rd, size, buffers);
 			if (backdrop.is_valid()) {
 				copy_texture(rd, target, backdrop, size, direct ? 1.0f : 1.0f / luminance);
 			}
