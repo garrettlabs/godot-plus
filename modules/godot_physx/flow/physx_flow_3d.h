@@ -158,6 +158,14 @@ private:
 	// The first visible DirectionalLight3D, looked up every so often.
 	ObjectID light_id;
 	int light_search_countdown = 0;
+	// The directional light of the view this grid was last drawn in (its own world's), picked on the render
+	// thread by _pick_sun and read when the next step is set up.
+	Mutex sun_mutex;
+	bool sun_known = false; // a frame has been drawn since the grid started
+	bool sun_valid = false; // ... and had a directional light
+	Vector3 sun_direction;
+	Color sun_color;
+	void _pick_sun(const PagedArray<RID> *p_lights);
 
 	// Light scattering: point / spot lights glowing in the gas (a pass of its
 	// own after Flow's, see FlowScatterRD). Off by default: it marches every

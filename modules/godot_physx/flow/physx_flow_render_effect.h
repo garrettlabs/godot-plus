@@ -43,7 +43,7 @@ class World3D;
 class RenderingDevice;
 class RenderData;
 
-// Draws every PhysXFlow3D into the frame with Flow's own ray marcher
+// Draws the PhysXFlow3D nodes of one World3D into the frame with Flow's own ray marcher
 // (self-shadowed, straight from Flow's sparse grid on the GPU), after
 // transparent geometry.
 //
@@ -55,11 +55,19 @@ class RenderData;
 class PhysXFlowRenderEffect : public CompositorEffect {
 	GDCLASS(PhysXFlowRenderEffect, CompositorEffect);
 
-	static LocalVector<PhysXFlow3D *> flows;
-	// Registered on the main thread, drawn on the render thread: held while a frame draws them.
+	// The flows of this effect's world: only a view of that world calls this effect (it sits in that world's
+	// Compositor), so it draws these and no others.
+	LocalVector<PhysXFlow3D *> flows;
+	// Registered on the main thread, drawn on the render thread: held while a frame draws them (one mutex for
+	// every effect: worlds with flows are few and a frame holds it briefly).
 	static Mutex flows_mutex;
 
-	static HashMap<ObjectID, int> worlds; // flows per world
+	// One effect per world that has flows, made at its first flow and dropped at its last.
+	struct WorldEntry {
+		int flows = 0;
+		Ref<PhysXFlowRenderEffect> effect;
+	};
+	static HashMap<ObjectID, WorldEntry> worlds;
 
 	// Copies Flow's composited result into Godot's color buffer, which
 	// RenderingDevice won't copy into directly (no copy-to usage) but a
@@ -93,21 +101,18 @@ public:
 	// Adds point / spot light scattering in a flow's gas onto p_color.
 	FlowScatterRD &get_scatter() { return scatter; }
 
-	static void register_flow(PhysXFlow3D *p_flow);
-	static void unregister_flow(PhysXFlow3D *p_flow);
-
-	// A world gained / lost a flow (counted); install keeps the effect
-	// running there (call every step: the user may swap compositors).
-	static void attach_world(World3D *p_world);
-	static void detach_world(const ObjectID &p_world);
+	// A world gained / lost a flow: the flow is registered with that world's effect (made at the first flow),
+	// and detaching the last one removes the effect. Detaching waits for a frame drawing the flow: after it
+	// the render thread never touches the flow. install keeps the effect running in the world (call every
+	// step: the user may swap compositors).
+	static void attach_world(World3D *p_world, PhysXFlow3D *p_flow);
+	static void detach_world(const ObjectID &p_world, PhysXFlow3D *p_flow);
 	static void install(World3D *p_world, Camera3D *p_camera);
 	// Diagnostics: the Compositor a World3D currently renders with (World3D
 	// doesn't expose it to scripts).
 	static Ref<Compositor> get_world_compositor(const Ref<World3D> &p_world);
-	// The effect every PhysXFlow3D installs (one is enough: it draws them
-	// all).
-	static Ref<PhysXFlowRenderEffect> get_shared();
-	static void free_shared();
+	// At module shutdown.
+	static void free_all();
 
 	PhysXFlowRenderEffect();
 	~PhysXFlowRenderEffect();

@@ -89,7 +89,7 @@ private:
 	// The frame as it was before PhysXFlow3D drew its gas (see gas_backdrop()).
 	RID backdrop;
 	Size2i backdrop_size;
-	static bool backdrop_ready; // copied this frame
+	static const void *backdrop_view; // the frame buffers the backdrop was copied from (for the view being drawn)
 
 	bool _ensure(RenderingDevice *p_rd);
 	void _ensure_targets(RenderingDevice *p_rd, const Size2i &p_size);
@@ -106,7 +106,7 @@ public:
 	// to copy the frame into (the shafts take their light from the frame
 	// without the gas, dimmed by how much the gas covers), or an invalid RID
 	// when there are no shafts to draw.
-	static RID gas_backdrop(RenderingDevice *p_rd, const Size2i &p_size);
+	static RID gas_backdrop(RenderingDevice *p_rd, const Size2i &p_size, const void *p_view);
 
 	static void set_shafts(const ObjectID &p_node, const Snapshot &p_snapshot);
 	static void remove_shafts(const ObjectID &p_node);

@@ -44,7 +44,7 @@
 #include "servers/rendering/storage/render_data.h"
 
 Mutex PhysXLightShaftsEffect::mutex;
-bool PhysXLightShaftsEffect::backdrop_ready = false;
+const void *PhysXLightShaftsEffect::backdrop_view = nullptr;
 HashMap<ObjectID, PhysXLightShaftsEffect::Snapshot> PhysXLightShaftsEffect::shafts;
 HashMap<ObjectID, int> PhysXLightShaftsEffect::worlds;
 
@@ -124,7 +124,7 @@ void main() {
 	float through = clamp(luma(texture(color_tex, uv).rgb * p.misc.y) / lum, 0.0, 1.0);
 	open *= through;
 	// Gas wherever it visibly changes the frame (by color, not just darkening:
-	// grey smoke over a grey wall barely darkens it, and where it doesn't
+	// gray smoke over a gray wall barely darkens it, and where it doesn't
 	// change the frame at all it can't be seen either way).
 	vec3 with_gas = texture(color_tex, uv).rgb * p.misc.y;
 	vec3 diff = abs(with_gas - c);
@@ -217,7 +217,7 @@ static_assert(sizeof(Push) == 128);
 
 } // namespace
 
-RID PhysXLightShaftsEffect::gas_backdrop(RenderingDevice *p_rd, const Size2i &p_size) {
+RID PhysXLightShaftsEffect::gas_backdrop(RenderingDevice *p_rd, const Size2i &p_size, const void *p_view) {
 	{
 		MutexLock lock(mutex);
 		if (shafts.is_empty()) {
@@ -237,7 +237,7 @@ RID PhysXLightShaftsEffect::gas_backdrop(RenderingDevice *p_rd, const Size2i &p_
 		effect->backdrop = p_rd->texture_create(tf, RD::TextureView());
 		effect->backdrop_size = p_size;
 	}
-	backdrop_ready = true;
+	backdrop_view = p_view;
 	return effect->backdrop;
 }
 
@@ -396,8 +396,8 @@ void PhysXLightShaftsEffect::_dispatch(RenderingDevice *p_rd, int p_pass, const 
 
 void PhysXLightShaftsEffect::_render(int p_callback_type, const RenderData *p_render_data) {
 	// Flow copied the frame before its gas this frame (only for this frame).
-	const bool gas = backdrop_ready;
-	backdrop_ready = false;
+	const void *gas_view = backdrop_view;
+	backdrop_view = nullptr;
 	Snapshot s;
 	{
 		MutexLock lock(mutex);
@@ -415,6 +415,9 @@ void PhysXLightShaftsEffect::_render(int p_callback_type, const RenderData *p_re
 	if (buffers == nullptr || scene == nullptr || rd == nullptr || !_ensure(rd)) {
 		return;
 	}
+	// ... and only for the view it was copied from: a view of another world, drawn after one with gas
+	// but without gas of its own, must not read it.
+	const bool gas = gas_view == static_cast<const void *>(buffers);
 	const Size2i frame = buffers->get_internal_size();
 	const RID color = buffers->get_internal_texture();
 	const RID depth = buffers->get_depth_texture();

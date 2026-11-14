@@ -278,18 +278,21 @@ void PhysXFlow3D::_start() {
 	sim_time = 0.0;
 	step_count = 0;
 	if (grid != nullptr && get_world_3d().is_valid()) {
-		PhysXFlowRenderEffect::register_flow(this);
-		PhysXFlowRenderEffect::attach_world(get_world_3d().ptr());
+		PhysXFlowRenderEffect::attach_world(get_world_3d().ptr(), this);
 		attached_world = get_world_3d()->get_instance_id();
 		PhysXFlowRenderEffect::install(get_world_3d().ptr(), get_viewport() ? get_viewport()->get_camera_3d() : nullptr);
 	}
 }
 
 void PhysXFlow3D::_stop() {
-	PhysXFlowRenderEffect::unregister_flow(this);
 	if (attached_world.is_valid()) {
-		PhysXFlowRenderEffect::detach_world(attached_world);
+		PhysXFlowRenderEffect::detach_world(attached_world, this);
 		attached_world = ObjectID();
+	}
+	{
+		// A new world (or a restart) starts from its own sun.
+		MutexLock lock(sun_mutex);
+		sun_known = false;
 	}
 	if (query_shape.is_valid()) {
 		PhysicsServer3D::get_singleton()->free_rid(query_shape);
@@ -374,9 +377,41 @@ void PhysXFlow3D::_fill_scatter_shadows(LocalVector<FlowScatterRD::Light> &r_lig
 	}
 }
 
+void PhysXFlow3D::_pick_sun(const PagedArray<RID> *p_lights) {
+	// The sun of the view being drawn, i.e. of this grid's own world: the frame's light list holds the
+	// view's directional lights after its positional ones (RendererSceneCull::_render_scene).
+	RendererRD::LightStorage *ls = RendererRD::LightStorage::get_singleton();
+	if (ls == nullptr || p_lights == nullptr) {
+		return;
+	}
+	RID sun;
+	for (int64_t i = (int64_t)p_lights->size() - 1; i >= 0; i--) {
+		const RID instance = (*p_lights)[i];
+		const RID base = ls->light_instance_get_base_light(instance);
+		if (ls->light_get_type(base) != RSE::LIGHT_DIRECTIONAL) {
+			break;
+		}
+		if (ls->light_directional_get_sky_mode(base) != RSE::LIGHT_DIRECTIONAL_SKY_MODE_SKY_ONLY) {
+			sun = instance; // keeps the earliest one
+		}
+	}
+	MutexLock lock(sun_mutex);
+	sun_known = true;
+	sun_valid = sun.is_valid();
+	if (sun_valid) {
+		const RID base = ls->light_instance_get_base_light(sun);
+		// A directional light shines along its -Z: toward it is +Z.
+		sun_direction = ls->light_instance_get_base_transform(sun).basis.get_column(2).normalized();
+		sun_color = ls->light_get_color(base).srgb_to_linear() * ls->light_get_param(base, RSE::LIGHT_PARAM_ENERGY);
+	}
+}
+
 void PhysXFlow3D::render_rd(PhysXFlowRenderEffect *p_effect, RenderingDevice *p_rd, const float p_view[16], const float p_projection[16], const Size2i &p_size, const RID &p_depth, const RID &p_color, const Projection &p_inv_view_projection, const Vector3 &p_camera, const PagedArray<RID> *p_lights, const RID &p_shadow_atlas, bool p_first_view, bool p_last_view) {
 	if (grid == nullptr || p_rd != rd) {
 		return;
+	}
+	if (p_first_view) {
+		_pick_sun(p_lights);
 	}
 	LocalVector<FlowScatterRD::Light> lights;
 	if (light_scattering) {
@@ -664,36 +699,50 @@ static void _flow_lights_under(const Node *p_root, const char *p_class, LocalVec
 }
 
 void PhysXFlow3D::_gather_light(Vector3 &r_direction, Color &r_color, Color &r_ambient) {
-	DirectionalLight3D *light = Object::cast_to<DirectionalLight3D>(ObjectDB::get_instance(light_id));
-	if (light == nullptr || !light->is_inside_tree() || light_search_countdown-- <= 0) {
-		light_search_countdown = 60;
-		light = nullptr;
-		Node *root = get_tree()->get_edited_scene_root();
-		if (root == nullptr) {
-			root = get_tree()->get_current_scene();
-		}
-		if (root == nullptr) {
-			root = get_tree()->get_root(); // a scene built from a script has no current scene
-		}
-		if (root != nullptr) {
-			LocalVector<Node *> lights;
-			_flow_lights_under(root, "DirectionalLight3D", lights);
-			for (uint32_t i = 0; i < lights.size(); i++) {
-				DirectionalLight3D *l = Object::cast_to<DirectionalLight3D>(lights[i]);
-				if (l != nullptr && l->is_visible_in_tree()) {
-					light = l;
-					break;
-				}
-			}
-		}
-		light_id = light != nullptr ? light->get_instance_id() : ObjectID();
-	}
 	r_direction = Vector3(0.3, 1.0, 0.2).normalized();
 	r_color = Color(1, 1, 1);
-	if (light != nullptr && light->is_visible_in_tree()) {
-		// A directional light shines along its -Z: toward it is +Z.
-		r_direction = light->get_global_transform().basis.get_column(2).normalized();
-		r_color = light->get_color().srgb_to_linear() * light->get_param(Light3D::PARAM_ENERGY);
+	bool known = false;
+	if (!Engine::get_singleton()->is_editor_hint()) {
+		// Once a frame of this grid's world has been drawn: that view's directional light.
+		MutexLock lock(sun_mutex);
+		known = sun_known;
+		if (sun_known && sun_valid) {
+			r_direction = sun_direction;
+			r_color = sun_color;
+		}
+	}
+	if (!known) {
+		// Before the first frame (and in the editor, whose viewports add lights of their own): a walk of the
+		// tree, over the lights of this grid's world only.
+		DirectionalLight3D *light = Object::cast_to<DirectionalLight3D>(ObjectDB::get_instance(light_id));
+		if (light == nullptr || !light->is_inside_tree() || light_search_countdown-- <= 0) {
+			light_search_countdown = 60;
+			light = nullptr;
+			Node *root = get_tree()->get_edited_scene_root();
+			if (root == nullptr) {
+				root = get_tree()->get_current_scene();
+			}
+			if (root == nullptr) {
+				root = get_tree()->get_root(); // a scene built from a script has no current scene
+			}
+			if (root != nullptr) {
+				const Ref<World3D> world = get_world_3d();
+				LocalVector<Node *> lights;
+				_flow_lights_under(root, "DirectionalLight3D", lights);
+				for (uint32_t i = 0; i < lights.size(); i++) {
+					DirectionalLight3D *l = Object::cast_to<DirectionalLight3D>(lights[i]);
+					if (l != nullptr && l->is_visible_in_tree() && l->get_world_3d() == world) {
+						light = l;
+						break;
+					}
+				}
+			}
+			light_id = light != nullptr ? light->get_instance_id() : ObjectID();
+		}
+		if (light != nullptr && light->is_visible_in_tree()) {
+			r_direction = light->get_global_transform().basis.get_column(2).normalized();
+			r_color = light->get_color().srgb_to_linear() * light->get_param(Light3D::PARAM_ENERGY);
+		}
 	}
 	r_ambient = Color(0.25, 0.27, 0.3);
 	if (get_world_3d().is_valid() && get_world_3d()->get_environment().is_valid()) {
