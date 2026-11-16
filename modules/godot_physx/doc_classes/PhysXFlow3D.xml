@@ -44,7 +44,7 @@
 	</methods>
 	<members>
 		<member name="buoyancy" type="float" setter="set_buoyancy" getter="get_buoyancy" default="2.0">
-			Upward acceleration per unit of temperature: hot gas rises, cool gas hangs. "Up" is opposite the project's default gravity.
+			Upward acceleration per unit of temperature: hot gas rises, cool gas hangs. "Up" is opposite the project's default gravity. Acts whether or not [member combustion] is on.
 		</member>
 		<member name="cell_size" type="float" setter="set_cell_size" getter="get_cell_size" default="0.05">
 			Simulation cell size in meters. Smaller is finer detail and more GPU cost.
@@ -59,10 +59,10 @@
 			How far from this flow's emitters (in meters) bodies are looked for. With [member cpu_readback] on, the area the gas has spread to is searched as well.
 		</member>
 		<member name="combustion" type="bool" setter="set_combustion" getter="is_combustion" default="true">
-			Fuel burns when hotter than [member ignition_temperature], releasing heat and smoke.
+			Fuel burns when hotter than [member ignition_temperature], releasing heat and smoke. This switches burning only: [member buoyancy] and [member cooling_rate] act on temperature whether it is on or off, so warm gas that isn't burning still rises and cools.
 		</member>
 		<member name="cooling_rate" type="float" setter="set_cooling_rate" getter="get_cooling_rate" default="1.5">
-			How fast the gas cools (exponential, per second).
+			How fast the gas cools (exponential, per second). Acts whether or not [member combustion] is on.
 		</member>
 		<member name="cpu_readback" type="bool" setter="set_cpu_readback" getter="is_cpu_readback" default="false">
 			Copy temperature and smoke back to the CPU every few steps, for [method sample_smoke], [method sample_temperature] and the [code]bounds[/code] in [method get_stats]. Off by default: it costs a full field copy each time and isn't needed for rendering.
