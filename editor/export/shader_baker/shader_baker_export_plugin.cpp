@@ -323,6 +323,11 @@ Node *ShaderBakerExportPlugin::_customize_scene(Node *p_root, const String &p_pa
 			List<PropertyInfo> property_list;
 			node->get_property_list(&property_list);
 			for (const PropertyInfo &info : property_list) {
+				// The scene is not in a tree, so skip properties that are not stored (e.g. Node3D's `global_*`,
+				// whose getters error outside the tree). Everything read below is a stored property.
+				if (!(info.usage & PROPERTY_USAGE_STORAGE)) {
+					continue;
+				}
 				bool valid = false;
 				Variant property = node->get(info.name, &valid);
 				if (valid) {
