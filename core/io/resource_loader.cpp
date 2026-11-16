@@ -489,7 +489,11 @@ void ResourceLoader::_run_load_task(void *p_userdata) {
 				// This is not the most optimal thing to do, but it is safe. Either the
 				// dependency will complete soon, or will block soon when we can safely
 				// yield.
-				OS::get_singleton()->delay_usec(1000);
+				// Sleep with any unlock allowance zone lifted (e.g. the GDScript cache lock taken around a
+				// script reload): the thread doing the load we wait for may be blocked on that very lock,
+				// which it gave up during a collaborative wait of its own, and it is not in
+				// thread_waiting_on, so this loop would otherwise see "progress" forever.
+				WorkerThreadPool::get_singleton()->delay_usec_unlocked(1000);
 			}
 		} while (wait && status == THREAD_LOAD_IN_PROGRESS && !cleaning_tasks);
 
