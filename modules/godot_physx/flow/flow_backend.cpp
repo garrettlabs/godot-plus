@@ -381,7 +381,14 @@ bool grid_step(Grid *p_grid, double p_time, float p_delta, const Settings &p_set
 	sim = NvFlowGridSimulateLayerParams_default;
 	sim.densityCellSize = p_settings.cell_size * s;
 	sim.physicsCollisionEnabled = NV_FLOW_TRUE;
-	sim.advection.combustionEnabled = p_settings.combustion ? NV_FLOW_TRUE : NV_FLOW_FALSE;
+	// Flow runs buoyancy, cooling and the temperature clamp inside its combustion block, so the block is always on.
+	// With combustion off the burn rate and the burn-driven divergence are zeroed instead: nothing burns, no heat,
+	// smoke or divergence is made from burning, and the gas still rises and cools by temperature.
+	sim.advection.combustionEnabled = NV_FLOW_TRUE;
+	if (!p_settings.combustion) {
+		sim.advection.burnPerTemp = 0.0f;
+		sim.advection.divergencePerBurn = 0.0f;
+	}
 	sim.advection.gravity = { p_settings.gravity[0] * s, p_settings.gravity[1] * s, p_settings.gravity[2] * s };
 	sim.advection.buoyancyPerTemp = p_settings.buoyancy;
 	sim.advection.coolingRate = p_settings.cooling_rate;
