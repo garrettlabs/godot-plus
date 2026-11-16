@@ -40,7 +40,7 @@
 			<return type="void" />
 			<param index="0" name="image" type="Image" />
 			<description>
-				Replaces the texture's data with a new [Image]. This will re-allocate new memory for the texture.
+				Replaces the texture's data with a new [Image]. This will re-allocate new memory for the texture, unless the new image has the same size, format and mipmaps configuration as the current one: then the texture is updated in place, as [method update] does, and materials using it are not rebuilt.
 				If you want to update the image, but don't need to change its parameters (format, size), use [method update] instead for better performance.
 			</description>
 		</method>
