@@ -251,6 +251,9 @@ public:
 
 	void yield();
 	void notify_yield_over(TaskID p_task_id);
+	// Sleeps the calling thread (any thread) with the mutexes of its unlock allowance zones released, as a
+	// collaborative wait does, so a thread polling for another one's progress does not hold a lock that one needs.
+	void delay_usec_unlocked(uint32_t p_usec);
 
 	template <typename C, typename M, typename U>
 	GroupID add_template_group_task(C *p_instance, M p_method, U p_userdata, int p_elements, int p_tasks = -1, bool p_high_priority = false, const String &p_description = String()) {

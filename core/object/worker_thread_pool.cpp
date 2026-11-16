@@ -633,6 +633,16 @@ void WorkerThreadPool::yield() {
 	}
 }
 
+void WorkerThreadPool::delay_usec_unlocked(uint32_t p_usec) {
+	if (this == singleton) {
+		_unlock_unlockable_mutexes();
+	}
+	OS::get_singleton()->delay_usec(p_usec);
+	if (this == singleton) {
+		_lock_unlockable_mutexes();
+	}
+}
+
 void WorkerThreadPool::notify_yield_over(TaskID p_task_id) {
 	MutexLock task_lock(task_mutex);
 	Task **taskp = tasks.getptr(p_task_id);
