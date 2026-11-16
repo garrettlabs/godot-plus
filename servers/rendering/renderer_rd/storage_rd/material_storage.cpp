@@ -1895,6 +1895,15 @@ Vector<StringName> MaterialStorage::global_shader_parameter_get_list() const {
 void MaterialStorage::global_shader_parameter_set(const StringName &p_name, const Variant &p_value) {
 	ERR_FAIL_COND(!global_shader_uniforms.variables.has(p_name));
 	GlobalShaderUniforms::Variable &gv = global_shader_uniforms.variables[p_name];
+	if (gv.buffer_index < 0) {
+		// A texture may be held as an RID or as a Texture object; the materials use the RID it resolves to.
+		const RID new_rid = p_value;
+		if (new_rid.is_valid() && new_rid == RID(gv.value)) {
+			// Same texture as before: every material already holds it, so rebuilding them (and re-preparing every instance that draws them) would change nothing.
+			gv.value = p_value;
+			return;
+		}
+	}
 	gv.value = p_value;
 	if (gv.override.get_type() == Variant::NIL) {
 		if (gv.buffer_index >= 0) {

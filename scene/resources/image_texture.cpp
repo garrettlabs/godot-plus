@@ -72,6 +72,14 @@ void ImageTexture::set_image(const Ref<Image> &p_image) {
 		return;
 	}
 
+	if (texture.is_valid() && image_stored && w == p_image->get_width() && h == p_image->get_height() && format == p_image->get_format() && mipmaps == p_image->has_mipmaps()) {
+		// Same size, format and mipmaps: write in place so the materials holding the texture are not rebuilt.
+		RS::get_singleton()->texture_2d_update(texture, p_image);
+		emit_changed();
+		alpha_cache.unref();
+		return;
+	}
+
 	w = p_image->get_width();
 	h = p_image->get_height();
 	format = p_image->get_format();
