@@ -770,8 +770,7 @@ void PhysXWaterSurface3D::recenter(Vector3 p_world_position) {
 	Vector3 p = get_global_position();
 	p.x = p_world_position.x;
 	p.z = p_world_position.z;
-	if (!solver.is_available() || Engine::get_singleton()->is_editor_hint() || surface_mesh.is_valid() || seabed_from_floor
-			|| !cell_depth.is_empty()) {
+	if (!solver.is_available() || Engine::get_singleton()->is_editor_hint() || surface_mesh.is_valid() || seabed_from_floor || !cell_depth.is_empty()) {
 		set_global_position(p);
 		_rebuild();
 		return;
@@ -782,7 +781,7 @@ void PhysXWaterSurface3D::recenter(Vector3 p_world_position) {
 		water_material->set_shader_parameter("grid_center", grid_center);
 	}
 	solver.recenter(grid_center);
-	cached_ripple_height.clear();          // (the old square's heights are not this one's)
+	cached_ripple_height.clear(); // (the old square's heights are not this one's)
 	frames_since_refresh = REFRESH_EVERY_FRAMES;
 }
 

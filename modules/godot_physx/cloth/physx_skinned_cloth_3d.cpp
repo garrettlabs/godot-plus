@@ -1127,7 +1127,7 @@ void PhysXSkinnedCloth3D::_advance(double p_delta) {
 	s.animation_drive = animation_drive;
 	s.gravity = get_effective_gravity();
 	s.self_collision_thickness = self_collision ? self_collision_thickness : 0.0f;
-	s.output_xform = source->get_global_transform_interpolated().affine_inverse();   // (as drawn — matches the capture)
+	s.output_xform = source->get_global_transform_interpolated().affine_inverse(); // (as drawn — matches the capture)
 	solver->step(captured_bones, capsule_data, box_data, p_delta, substeps, s);
 
 	MeshInstance3D *ri = ObjectDB::get_instance<MeshInstance3D>(render_instance_id);

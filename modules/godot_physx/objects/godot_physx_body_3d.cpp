@@ -30,14 +30,13 @@
 
 #include "godot_physx_body_3d.h"
 
-#include "godot_physx_material.h"
-
 #include "../godot_physx_conversions.h"
 #include "../godot_physx_project_settings.h"
 #include "../joints/godot_physx_joint_3d.h"
 #include "../shapes/godot_physx_shape_3d.h"
 #include "../spaces/godot_physx_direct_state_3d.h"
 #include "../spaces/godot_physx_space_3d.h"
+#include "godot_physx_material.h"
 
 #include <PxPhysicsAPI.h>
 

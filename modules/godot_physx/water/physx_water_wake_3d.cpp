@@ -227,7 +227,7 @@ void PhysXWaterWake3D::_physics_step(double p_delta) {
 		const Vector3 p = bow - fwd * (length * t);
 		WaterWakeSolver::Source s;
 		s.world_xz = Vector2(p.x, p.z);
-		s.radius = beam * Math::lerp(0.45f, 0.6f, t) * MAX(_profile_at(t), 0.25f);   // (narrower where the hull is)
+		s.radius = beam * Math::lerp(0.45f, 0.6f, t) * MAX(_profile_at(t), 0.25f); // (narrower where the hull is)
 		s.depth = depth * Math::lerp(1.0f, 0.55f, t);
 		sources.push_back(s);
 	}

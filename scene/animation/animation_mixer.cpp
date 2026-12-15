@@ -44,10 +44,10 @@
 #include "servers/audio/audio_server.h"
 
 #ifndef _3D_DISABLED
+#include "core/profiling/profiling.h"
 #include "scene/3d/audio_stream_player_3d.h"
 #include "scene/3d/mesh_instance_3d.h"
 #include "scene/3d/node_3d.h"
-#include "core/profiling/profiling.h"
 #include "scene/3d/skeleton_3d.h"
 #endif // _3D_DISABLED
 
