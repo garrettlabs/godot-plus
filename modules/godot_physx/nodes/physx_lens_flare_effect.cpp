@@ -86,7 +86,7 @@ void main() {
 	imageStore(dst, px, vec4(min(c * amount, vec3(32.0)), 1.0));
 }
 )",
-	// PASS_DOWN: half the size, blurred on the way (the centre and four diagonal taps).
+	// PASS_DOWN: half the size, blurred on the way (the center and four diagonal taps).
 	R"(
 #[compute]
 #version 450
@@ -150,7 +150,7 @@ vec3 edged(vec2 uv) {
 	return texture(src, uv).rgb * (e.x * e.y);
 }
 
-// The bright light at uv, red and blue from slightly larger / smaller copies about the centre: the colour fringing
+// The bright light at uv, red and blue from slightly larger / smaller copies about the center: the colour fringing
 // a real lens gives its reflections. Each channel fades by where it samples, so a shifted channel doesn't run into
 // the frame's edge.
 vec3 split(vec2 uv, float shift) {
@@ -167,8 +167,8 @@ void main() {
 	vec2 aspect = vec2(p.misc.w, 1.0);
 	vec2 from_centre = uv - 0.5;
 
-	// Each ghost: this pixel shows the bright light at its own offset from the centre times the ghost's scale (a
-	// negative scale mirrors it through the centre). A ghost drawn larger than the light spreads the same light over
+	// Each ghost: this pixel shows the bright light at its own offset from the center times the ghost's scale (a
+	// negative scale mirrors it through the center). A ghost drawn larger than the light spreads the same light over
 	// more of the screen, so it's dimmer by its area.
 	vec3 ghosts = vec3(0.0);
 	int count = int(p.ghost.z);
@@ -177,7 +177,7 @@ void main() {
 		ghosts += split(from_centre * scale + 0.5, p.ghost.y) * g.colors[i].rgb * min(scale * scale, 1.0);
 	}
 
-	// The halo: a ring around the centre, the bright light a fixed step from each pixel toward the centre, so a light
+	// The halo: a ring around the center, the bright light a fixed step from each pixel toward the center, so a light
 	// draws an arc on the far side of the ring. Compression bends the screen like a fisheye first (the ring rounds out
 	// near the edges); the mask keeps it to the outer part of the screen. A light's halo spreads it around a whole
 	// ring, much thinner than a ghost: a tenth of the light at intensity 1.

@@ -7,7 +7,9 @@ semantic version: tags are `vMAJOR.MINOR.PATCH`, and the binary reports
 upstream base stays visible in the string. The two earlier pre-releases used
 `v4.8-beta-plus.N`. See README.md for the scheme.
 
-## Unreleased (next: v1.6.2)
+## Unreleased (next: v1.7.0)
+
+Upstream base: `4.8-stable` (`6b1d9928da`, 2026-12-10), moved from master `cafc17a192` (647 upstream commits, merged `--no-ff` like every patch; the merge touched only `version.py` and the upscaling block of the Forward+ renderer, where upstream's MetalFX jitter fix is carried into the function the DLSS port moved it to). A MINOR release by the scheme in README.md (the base moves within the 4.8 series). **The version string becomes `4.8.stable.plus.<version>.<hash>`, so the editor looks for export templates in `export_templates/4.8.stable.plus/` instead of `4.8.beta.plus/`: install the templates again into the new folder (or keep pointing export presets at the template files directly).** No patch needed changes to build on the new base. Upstream removed one project setting in the range, `application/run/use_game_mode` (Linux only; the GameMode integration was reverted), and added `input_devices/compatibility/windows/disable_raw_event_bulk_processing`.
 
 Branches `flow-per-world` and `flow-composite-alpha`. NVIDIA Flow now follows `World3D`: a view draws only the grids of its own world, and a grid takes its sun from its own world; gas drawn into a transparent viewport carries its coverage in alpha.
 
