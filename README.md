@@ -7,7 +7,8 @@ spot shadows, ray-traced ambient occlusion and reflections, on Vulkan and D3D12)
 physics backend with GPU dynamics, Blast destruction, Flow gas with ring and shell pulse emitters and a
 CPU cloth that sleeps and takes impulses, a Windows export option that keeps the runtime libraries in a
 subfolder, and profiling zones for Tracy.
-`main` tracks upstream master; every addition lands as its own `--no-ff` merge, so each patch
+`main` is based on an upstream Godot release (since v1.7.0 the `4.8-stable` tag; before
+that, upstream master); every addition lands as its own `--no-ff` merge, so each patch
 stays a separable unit that rebases onto new upstream releases. The patches are maintained
 here and are not submitted upstream.
 
@@ -25,7 +26,7 @@ Upstream's own README follows below under *Godot Engine*.
 | **Windows export: runtime libraries in a subfolder** | `platform/windows/export/`, `core/os/os.*` (`get_runtime_library_dir()`, `load_runtime_library()`), the D3D12, Streamline, PhysX and GDExtension loaders | The export option `application/library_subfolder` (empty by default) names one folder beside the executable; the export puts the Agility SDK, the Streamline DLLs, GDExtension libraries and their dependencies and the PhysX module's PhysX GPU, Blast and Flow DLLs there, and the engine loads them from it. Blast is delay-loaded on MSVC and clang-cl builds, so a missing Blast DLL logs an error instead of stopping the executable. The exporter copies these libraries from next to the export template; the release zip places them there. |
 | **Profiling zones** for animation, skeletons, scene tree and the 3D render path | `scene/animation`, `scene/3d`, `scene/main`, `servers/rendering` | Active in `profiler=tracy` builds only. A Tracy capture can then attribute a frame to shadow culling, draw submission, animation and script instead of one opaque zone. |
 
-Everything else is upstream Godot 4.8-beta at the commit `master` points to.
+Everything else is upstream Godot 4.8-stable (`6b1d9928da`), the base `main` is merged onto.
 
 ## Upstream bugs fixed here
 
@@ -115,9 +116,10 @@ export templates, all from one commit, packaged as a zip on GitHub Releases.
   `v4.8-beta-plus.N` tags before it were pre-releases.
 - **Version string:** Godot's own scheme carries both numbers. `version.py` sets
   `module_config = ".plus"` and the build runs with `BUILD_NAME=MAJOR.MINOR.PATCH`, so the
-  editor reports `4.8.beta.plus.1.0.0.<hash>` (upstream version, then the godot-plus version,
-  then the commit) and looks for export templates in `export_templates/4.8.beta.plus/`, apart
-  from stock 4.8 templates.
+  editor reports `4.8.stable.plus.1.7.0.<hash>` (upstream version, then the godot-plus version,
+  then the commit) and looks for export templates in `export_templates/4.8.stable.plus/`, apart
+  from stock 4.8 templates. Releases before v1.7.0 were built on 4.8-beta master and used
+  `4.8.beta.plus` and `export_templates/4.8.beta.plus/`.
 - **Release tag:** `vMAJOR.MINOR.PATCH` on `main`. The changelog names the upstream base
   commit of each release.
 - **Package name:** `godot-plus-<tag>-win64.zip`, with a README.txt listing its files and
